@@ -7,6 +7,8 @@ my Linux setup ([hyprdotfilesdaw](https://github.com/dawc17/hyprdotfilesdaw)).
 Built for **macOS 27 (Golden Gate)** on Apple Silicon. Tested on a 14-inch MacBook Pro, so the
 layout works around the notch.
 
+![The desktop: SketchyBar along the top with workspaces, the island and the control center, and widgets below](assets/screenshot.webp)
+
 ## What's in it
 
 | Hyprland / DMS | macOS | Config |
