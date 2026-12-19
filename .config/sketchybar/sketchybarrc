@@ -1,0 +1,211 @@
+#!/usr/bin/env bash
+# SketchyBar laid out like the DMS bar, in the DMS Monochrome palette.
+#
+#   left:   launcher (Raycast) | workspace pills (yabai) | focused app
+#   notch:  island to the left of the notch: live activities, else now playing
+#   right:  system monitor | keyboard layout | control center | battery | clock
+
+CONFIG_DIR="$HOME/.config/sketchybar"
+PLUGINS="$CONFIG_DIR/plugins"
+source "$CONFIG_DIR/colors.sh"
+source "$CONFIG_DIR/icons.sh"
+
+# ---- Bar ---------------------------------------------------------------------
+# 37pt is the notch height on the 14" MacBook Pro; the near-black bar blends into it.
+# yabai reserves the same 37pt (external_bar in yabairc).
+sketchybar --bar height=37 \
+                 color=$BG \
+                 position=top \
+                 sticky=on \
+                 topmost=off \
+                 shadow=off \
+                 padding_left=6 \
+                 padding_right=6 \
+                 notch_width=200 \
+                 font_smoothing=on
+
+sketchybar --default updates=when_shown \
+                     icon.font="$ICON_FONT:Regular:15.0" \
+                     icon.color=$TEXT \
+                     label.font="$FONT:SemiBold:13.0" \
+                     label.color=$TEXT \
+                     icon.padding_left=9 \
+                     icon.padding_right=4 \
+                     label.padding_left=3 \
+                     label.padding_right=10 \
+                     padding_left=3 \
+                     padding_right=3 \
+                     background.height=28 \
+                     background.corner_radius=14 \
+                     popup.background.color=$SURFACE \
+                     popup.background.border_color=$VARIANT \
+                     popup.background.border_width=1 \
+                     popup.background.corner_radius=16 \
+                     popup.blur_radius=40 \
+                     popup.y_offset=6
+
+# ---- Custom events -------------------------------------------------------------
+# spaces_changed: sent by yabai signals when a space is created or destroyed.
+# island_update:  sent by the `island` helper (bin/island) to show a live activity.
+# input_change:   macOS's notification for a keyboard layout switch.
+sketchybar --add event spaces_changed \
+           --add event island_update \
+           --add event input_change com.apple.Carbon.TISNotifySelectedKeyboardInputSourceChanged
+
+# ---- Left ----------------------------------------------------------------------
+sketchybar --add item launcher left \
+           --set launcher icon="$ICON_LAUNCHER" \
+                          icon.font="$ICON_FONT:Regular:17.0" \
+                          icon.padding_left=10 \
+                          icon.padding_right=10 \
+                          label.drawing=off \
+                          background.color=$SURFACE \
+                          click_script="open -a Raycast"
+
+sketchybar --add item front_app left \
+           --set front_app icon.drawing=off \
+                           label.max_chars=20 \
+                           label.color=$SUBTEXT \
+                           label.padding_left=10 \
+                           script="$PLUGINS/front_app.sh" \
+           --subscribe front_app front_app_switched
+
+# Workspace pills are built from `yabai -m query --spaces` by spaces.sh and placed
+# between the launcher and the focused app. This hidden item rebuilds them.
+sketchybar --add item spaces_watcher left \
+           --set spaces_watcher drawing=off \
+                                updates=on \
+                                script="$PLUGINS/spaces.sh" \
+           --subscribe spaces_watcher spaces_changed display_change system_woke
+
+# ---- Island, left of the notch (the right side of a 14" screen is too narrow) ----
+# Now playing comes from one background `media-control stream` (media_stream.sh).
+# The island never polls: it redraws on island_update, and scrolls long titles on hover.
+# media-control runs as a Perl adapter, so match its stream arguments to stop the old one.
+pkill -f "$PLUGINS/media_stream.sh" 2>/dev/null
+pkill -f "mediaremote-adapter.pl.*stream --no-artwork --no-diff --debounce=250" 2>/dev/null
+"$PLUGINS/media_stream.sh" >/dev/null 2>&1 &
+rm -f "/tmp/sketchybar-island-last-$(id -un)"   # island starts hidden; forget what it drew before
+
+sketchybar --add item island q \
+           --set island drawing=off \
+                        updates=on \
+                        scroll_texts=off \
+                        icon.color=$PRIMARY \
+                        label.max_chars=26 \
+                        background.color=$SURFACE \
+                        script="$PLUGINS/island.sh" \
+           --subscribe island island_update mouse.clicked mouse.entered mouse.exited system_woke
+
+# ---- Right (added right to left) -----------------------------------------------
+sketchybar --add item clock right \
+           --set clock icon="$ICON_CALENDAR" \
+                       update_freq=10 \
+                       background.color=$SURFACE \
+                       popup.align=right \
+                       script="$PLUGINS/clock.sh" \
+           --subscribe clock mouse.clicked mouse.exited.global system_woke
+
+sketchybar --add item battery right \
+           --set battery update_freq=120 \
+                         background.color=$SURFACE \
+                         script="$PLUGINS/battery.sh" \
+           --subscribe battery power_source_change system_woke
+
+# Control center: Wi-Fi, Bluetooth and volume share one pill. Clicking any of them
+# opens the popup under the volume icon; scrolling on the volume icon changes volume.
+sketchybar --add item cc.vol right \
+           --set cc.vol label.drawing=off \
+                        icon.padding_left=6 \
+                        icon.padding_right=11 \
+                        popup.align=right \
+                        script="$PLUGINS/volume.sh" \
+           --subscribe cc.vol volume_change mouse.clicked mouse.scrolled mouse.exited.global \
+           \
+           --add item cc.bt right \
+           --set cc.bt label.drawing=off \
+                       icon.padding_left=6 \
+                       icon.padding_right=6 \
+                       update_freq=30 \
+                       script="$PLUGINS/bluetooth.sh" \
+           --subscribe cc.bt mouse.clicked system_woke \
+           \
+           --add item cc.wifi right \
+           --set cc.wifi label.drawing=off \
+                         icon.padding_left=11 \
+                         icon.padding_right=6 \
+                         update_freq=30 \
+                         script="$PLUGINS/wifi.sh" \
+           --subscribe cc.wifi wifi_change mouse.clicked system_woke \
+           \
+           --add bracket cc cc.wifi cc.bt cc.vol \
+           --set cc background.color=$SURFACE \
+                    background.height=28 \
+                    background.corner_radius=14
+
+# Control center popup rows.
+ROW=(icon.padding_left=12 icon.padding_right=10 label.padding_right=16
+     label.font="$FONT:Medium:13.0" background.height=34 width=250)
+
+sketchybar --add slider cc.slider popup.cc.vol 190 \
+           --set cc.slider icon="$ICON_VOL_HIGH" \
+                           icon.padding_left=12 \
+                           icon.padding_right=10 \
+                           label.drawing=off \
+                           slider.highlight_color=$PRIMARY \
+                           slider.background.height=6 \
+                           slider.background.corner_radius=3 \
+                           slider.background.color=$VARIANT \
+                           slider.knob.drawing=off \
+                           padding_right=16 \
+                           background.height=38 \
+                           script="$PLUGINS/volume.sh" \
+           --subscribe cc.slider mouse.clicked \
+           \
+           --add item cc.output popup.cc.vol \
+           --set cc.output icon="$ICON_SPEAKER" "${ROW[@]}" \
+                           click_script="$PLUGINS/cc_rows.sh next_output" \
+           \
+           --add item cc.wifi_row popup.cc.vol \
+           --set cc.wifi_row icon="$ICON_WIFI" "${ROW[@]}" \
+                             click_script="$PLUGINS/cc_rows.sh toggle_wifi" \
+           \
+           --add item cc.bt_row popup.cc.vol \
+           --set cc.bt_row icon="$ICON_BT" "${ROW[@]}" \
+                           click_script="$PLUGINS/cc_rows.sh toggle_bt" \
+           \
+           --add item cc.settings popup.cc.vol \
+           --set cc.settings icon="$ICON_COG" label="Settings" "${ROW[@]}" \
+                             icon.color=$OUTLINE \
+                             label.color=$SUBTEXT \
+                             click_script="sketchybar --set cc.vol popup.drawing=off; open -b com.apple.systempreferences"
+
+sketchybar --add item kb right \
+           --set kb icon="$ICON_KB" \
+                    label.font="$FONT:Bold:12.0" \
+                    background.color=$SURFACE \
+                    script="$PLUGINS/kb.sh" \
+           --subscribe kb input_change system_woke
+
+# System monitor: one pill with CPU and RAM. Click opens Activity Monitor.
+sketchybar --add item sysmon.mem right \
+           --set sysmon.mem icon="$ICON_MEM" \
+                            icon.padding_left=4 \
+                            click_script="open -a 'Activity Monitor'" \
+           \
+           --add item sysmon.cpu right \
+           --set sysmon.cpu icon="$ICON_CPU" \
+                            label.padding_right=6 \
+                            update_freq=5 \
+                            script="$PLUGINS/sysmon.sh" \
+                            click_script="open -a 'Activity Monitor'" \
+           \
+           --add bracket sysmon sysmon.cpu sysmon.mem \
+           --set sysmon background.color=$SURFACE \
+                        background.height=28 \
+                        background.corner_radius=14
+
+# ---- Go ----------------------------------------------------------------------------
+"$PLUGINS/spaces.sh"
+sketchybar --update
+echo "sketchybar configuration loaded"

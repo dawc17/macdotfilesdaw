@@ -1,0 +1,27 @@
+# DMS Monochrome for Ghostty.
+# Base colors from dux-shell's Monochrome stock theme. ANSI colors are kept as muted
+# tints rather than pure gray so diffs, errors and git status stay readable.
+
+background = #131315
+foreground = #e4e2e3
+cursor-color = #ffffff
+cursor-text = #131315
+selection-background = #424242
+selection-foreground = #ffffff
+
+palette = 0=#2a2a2a
+palette = 1=#ffb4ab
+palette = 2=#c5d6b8
+palette = 3=#e6dcc0
+palette = 4=#c2c6d6
+palette = 5=#d6c6da
+palette = 6=#c4d8d8
+palette = 7=#e4e2e3
+palette = 8=#929092
+palette = 9=#ffdad6
+palette = 10=#dde9d2
+palette = 11=#f3ead6
+palette = 12=#dfe2ef
+palette = 13=#ebdfee
+palette = 14=#dcecec
+palette = 15=#ffffff

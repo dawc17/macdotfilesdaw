@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# island: show a live activity in the SketchyBar island (the macOS take on DMS live activities).
+#
+#   island "Building…"                 show for 8 seconds
+#   island -t 30 "Deploying to test"   show for 30 seconds
+#   island -t 0 -i busy "Syncing"      show until cleared
+#   island -i done "Tests passed"      icons: done, busy, info, music, note (or any glyph)
+#   island -c                          clear
+#
+# Example: npm test && island -i done "Tests passed" || island "Tests failed"
+
+source "$HOME/.config/sketchybar/icons.sh"
+STATE="/tmp/sketchybar-island-$(id -un)"
+usage() { sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+
+secs=8
+icon="$ICON_INFO"
+while getopts "t:i:ch" opt; do
+  case "$opt" in
+    t) secs="$OPTARG" ;;
+    i) case "$OPTARG" in
+         done|ok)       icon="$ICON_CHECK" ;;
+         busy|progress) icon="$ICON_PROGRESS" ;;
+         info)          icon="$ICON_INFO" ;;
+         music)         icon="$ICON_MUSIC" ;;
+         note)          icon="$ICON_NOTE" ;;
+         *)             icon="$OPTARG" ;;
+       esac ;;
+    c) rm -f "$STATE"; sketchybar --trigger island_update; exit 0 ;;
+    *) usage ;;
+  esac
+done
+shift $((OPTIND - 1))
+[ $# -eq 0 ] && usage
+[[ "$secs" =~ ^[0-9]+$ ]] || usage
+
+expires=0
+[ "$secs" != 0 ] && expires=$(( $(date +%s) + secs ))
+printf '%s\t%s\t%s\n' "$expires" "$icon" "$*" > "$STATE"
+sketchybar --trigger island_update
+
+# The island doesn't poll, so wake it once when this activity expires.
+if [ "$secs" != 0 ]; then
+  ( sleep $(( secs + 1 )); sketchybar --trigger island_update ) >/dev/null 2>&1 &
+fi

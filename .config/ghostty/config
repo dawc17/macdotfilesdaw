@@ -1,0 +1,12 @@
+# Ghostty: DMS Monochrome, slightly see-through with blur, no title bar (yabai tiles it).
+theme = dms-monochrome
+
+background-opacity = 0.92
+background-blur = 20
+
+window-padding-x = 12
+window-padding-y = 10
+window-padding-balance = true
+
+# No title bar or traffic lights, Hyprland-style. Use `tabs` or `native` to get them back.
+macos-titlebar-style = hidden

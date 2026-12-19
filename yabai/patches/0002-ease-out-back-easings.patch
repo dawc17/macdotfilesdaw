@@ -1,0 +1,45 @@
+diff --git a/src/misc/helpers.h b/src/misc/helpers.h
+index abaed7f..20e1896 100644
+--- a/src/misc/helpers.h
++++ b/src/misc/helpers.h
+@@ -22,7 +22,9 @@
+     ANIMATION_EASING_TYPE_ENTRY(ease_in_out_expo) \
+     ANIMATION_EASING_TYPE_ENTRY(ease_in_circ) \
+     ANIMATION_EASING_TYPE_ENTRY(ease_out_circ) \
+-    ANIMATION_EASING_TYPE_ENTRY(ease_in_out_circ)
++    ANIMATION_EASING_TYPE_ENTRY(ease_in_out_circ) \
++    ANIMATION_EASING_TYPE_ENTRY(ease_out_back) \
++    ANIMATION_EASING_TYPE_ENTRY(ease_out_back_soft)
+ 
+ enum animation_easing_type
+ {
+@@ -144,6 +146,29 @@ static inline float ease_in_out_circ(float t)
+     return t < 0.5f ? (1.0f - sqrtf(1.0f - powf(2.0f * t, 2.0f))) / 2.0f : (sqrtf(1.0f - powf(-2.0f * t + 2.0f, 2.0f)) + 1.0f) / 2.0f;
+ }
+ 
++//
++// NOTE: Overshooting curves (local addition, not in upstream yabai). The window passes its
++// target and settles back, like Hyprland's springy beziers. Peak overshoot is
++// 4*c1^3 / (27*(c1+1)^2) of the distance travelled: ~10% for c1 = 1.70158 (easings.net),
++// ~5% for c1 = 1.2 (close to Hyprland's classic 0.05,0.9,0.1,1.05 bezier).
++//
++
++static inline float ease_out_back_c(float t, float c1)
++{
++    float u = t - 1.0f;
++    return 1.0f + (c1 + 1.0f) * u * u * u + c1 * u * u;
++}
++
++static inline float ease_out_back(float t)
++{
++    return ease_out_back_c(t, 1.70158f);
++}
++
++static inline float ease_out_back_soft(float t)
++{
++    return ease_out_back_c(t, 1.2f);
++}
++
+ #pragma clang diagnostic push
+ #pragma clang diagnostic ignored "-Wdeprecated-declarations"
+ static inline uint64_t read_os_timer(void)

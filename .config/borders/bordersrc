@@ -1,0 +1,15 @@
+#!/bin/bash
+# JankyBorders, DMS Monochrome palette.
+#   active   = surfaceText     #e4e2e3
+#   inactive = surfaceVariant  #474648
+# Started by `brew services start borders`, which runs this file.
+
+options=(
+  style=round
+  width=2.0
+  hidpi=on
+  active_color=0xffe4e2e3
+  inactive_color=0xff474648
+)
+
+borders "${options[@]}"
